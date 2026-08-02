@@ -29,6 +29,21 @@ const server = createServer(async (req, res) => {
       if (payload && typeof payload.model === 'string' && MODEL_MAP[payload.model]) {
         payload.model = MODEL_MAP[payload.model]
       }
+      if (payload && Array.isArray(payload.messages)) {
+        const before = payload.messages.length
+        payload.messages = payload.messages.filter(
+          (m) =>
+            !m ||
+            m.role !== 'assistant' ||
+            Boolean(m.content) ||
+            (Array.isArray(m.tool_calls) && m.tool_calls.length > 0)
+        )
+        if (payload.messages.length !== before) {
+          console.log(
+            `ai-proxy: dropped ${before - payload.messages.length} empty assistant message(s)`
+          )
+        }
+      }
     } catch {
       // Non-JSON body: forward as-is
     }
@@ -44,6 +59,11 @@ const server = createServer(async (req, res) => {
   // Studio is configured with OPENAI_BASE_URL=<proxy>/v1, so strip the /v1 prefix
   const path = url.pathname.replace(/^\/v1/, '') || '/'
   const upstreamUrl = `${UPSTREAM}${path}${url.search}`
+
+  const roles = payload?.messages?.map((m) => m.role).join(',') || ''
+  console.log(
+    `ai-proxy: ${req.method} ${url.pathname} model=${payload?.model ?? '-'} messages=[${roles}]`
+  )
 
   let upstreamRes
   try {
@@ -63,7 +83,16 @@ const server = createServer(async (req, res) => {
   respHeaders.delete('content-length')
   respHeaders.delete('transfer-encoding')
 
-  res.writeHead(upstreamRes.status, Object.fromEntries(respHeaders))
+  console.log(`ai-proxy: upstream status=${upstreamRes.status} ${req.method} ${url.pathname}`)
+
+  if (upstreamRes.status >= 400) {
+    let errBody = ''
+    for await (const chunk of upstreamRes.body) errBody += chunk
+    console.log(`ai-proxy: upstream error body: ${errBody.slice(0, 500)}`)
+    res.writeHead(upstreamRes.status, Object.fromEntries(respHeaders))
+    res.end(errBody)
+    return
+  }
 
   if (upstreamRes.body) {
     const nodeStream = Readable.fromWeb(upstreamRes.body)
