@@ -32,6 +32,7 @@ services:
       - JWT_SECRET=${JWT_SECRET:-super-secret-jwt-token-with-at-least-32-characters-long}
       - KONG_DATABASE=off
       - KONG_DECLARATIVE_CONFIG=/usr/local/kong/kong.yml
+      - KONG_ROUTER_FLAVOR=expressions
       - 'KONG_DNS_ORDER=LAST,A,CNAME'
       - KONG_DNS_NOT_FOUND_TTL=1
       - 'KONG_PLUGINS=request-transformer,cors,key-auth,acl,basic-auth,request-termination,ip-restriction,post-function'
@@ -55,7 +56,7 @@ services:
       - supabase-config:/supabase-config:ro
 
   supabase-studio:
-    image: 'supabase/studio:2026.04.08-sha-205cbe7'
+    image: 'supabase/studio:2026.07.07-sha-a6a04f2'
     healthcheck:
       test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3000/api/platform/profile').then((r) => {if (r.status !== 200) throw new Error(r.status)})"]
       timeout: 5s
@@ -71,9 +72,10 @@ services:
       - 'STUDIO_PG_META_URL=http://supabase-meta:8080'
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-your-super-secret-and-long-postgres-password}
       - 'POSTGRES_HOST=${POSTGRES_HOST:-supabase-db}'
+      - 'POSTGRES_USER_READ_WRITE=postgres'
       - 'POSTGRES_PORT=${POSTGRES_PORT:-5432}'
       - 'POSTGRES_DB=${POSTGRES_DB:-postgres}'
-      - 'PGRST_DB_SCHEMAS=${PGRST_DB_SCHEMAS:-public,storage,graphql_public}'
+      - 'PGRST_DB_SCHEMAS=${PGRST_DB_SCHEMAS:-public,graphql_public}'
       - 'PGRST_DB_MAX_ROWS=${PGRST_DB_MAX_ROWS:-1000}'
       - 'PGRST_DB_EXTRA_SEARCH_PATH=${PGRST_DB_EXTRA_SEARCH_PATH:-public}'
       - 'DEFAULT_ORGANIZATION_NAME=${STUDIO_DEFAULT_ORGANIZATION:-Default Organization}'
@@ -101,7 +103,7 @@ services:
       - supabase-functions:/app/edge-functions
 
   supabase-db:
-    image: 'supabase/postgres:15.8.1.085'
+    image: 'supabase/postgres:17.6.1.136'
     healthcheck:
       test: 'pg_isready -U postgres -h 127.0.0.1'
       interval: 5s
@@ -141,7 +143,7 @@ services:
       - supabase-db-config:/etc/postgresql-custom
 
   supabase-analytics:
-    image: 'supabase/logflare:1.31.2'
+    image: 'supabase/logflare:1.43.1'
     healthcheck:
       test: ['CMD', 'curl', 'http://127.0.0.1:4000/health']
       timeout: 5s
@@ -187,7 +189,7 @@ services:
       - /supabase-config/volumes/logs/vector.yml
 
   supabase-rest:
-    image: 'postgrest/postgrest:v14.7'
+    image: 'postgrest/postgrest:v14.12'
     exclude_from_hc: true
     depends_on:
       supabase-db:
@@ -196,7 +198,7 @@ services:
         condition: service_healthy
     environment:
       - 'PGRST_DB_URI=postgres://authenticator:${POSTGRES_PASSWORD:-your-super-secret-and-long-postgres-password}@${POSTGRES_HOSTNAME:-supabase-db}:${POSTGRES_PORT:-5432}/${POSTGRES_DB:-postgres}'
-      - 'PGRST_DB_SCHEMAS=${PGRST_DB_SCHEMAS:-public,storage,graphql_public}'
+      - 'PGRST_DB_SCHEMAS=${PGRST_DB_SCHEMAS:-public,graphql_public}'
       - 'PGRST_DB_MAX_ROWS=${PGRST_DB_MAX_ROWS:-1000}'
       - 'PGRST_DB_EXTRA_SEARCH_PATH=${PGRST_DB_EXTRA_SEARCH_PATH:-public}'
       - PGRST_DB_ANON_ROLE=anon
@@ -207,7 +209,7 @@ services:
     command: postgrest
 
   supabase-auth:
-    image: 'supabase/gotrue:v2.188.1'
+    image: 'supabase/gotrue:v2.189.0'
     depends_on:
       supabase-db:
         condition: service_healthy
@@ -232,6 +234,7 @@ services:
       - GOTRUE_JWT_DEFAULT_GROUP_NAME=authenticated
       - 'GOTRUE_JWT_EXP=${JWT_EXPIRY:-3600}'
       - GOTRUE_JWT_SECRET=${JWT_SECRET:-super-secret-jwt-token-with-at-least-32-characters-long}
+      - 'GOTRUE_JWT_ISSUER=${API_EXTERNAL_URL:-http://supabase-kong:8000}'
       - 'GOTRUE_EXTERNAL_EMAIL_ENABLED=${ENABLE_EMAIL_SIGNUP:-true}'
       - 'GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED=${ENABLE_ANONYMOUS_USERS:-false}'
       - 'GOTRUE_MAILER_AUTOCONFIRM=${ENABLE_EMAIL_AUTOCONFIRM:-true}'
@@ -259,7 +262,7 @@ services:
       - 'GOTRUE_SMS_AUTOCONFIRM=${ENABLE_PHONE_AUTOCONFIRM:-true}'
 
   realtime-dev:
-    image: 'supabase/realtime:v2.78.12'
+    image: 'supabase/realtime:v2.102.3'
     depends_on:
       supabase-db:
         condition: service_healthy
@@ -279,7 +282,7 @@ services:
       - DB_PASSWORD=${POSTGRES_PASSWORD:-your-super-secret-and-long-postgres-password}
       - 'DB_NAME=${POSTGRES_DB:-postgres}'
       - 'DB_AFTER_CONNECT_QUERY=SET search_path TO _realtime'
-      - DB_ENC_KEY=supabaserealtime
+      - DB_ENC_KEY=${REALTIME_DB_ENC_KEY:-supabaserealtime}
       - API_JWT_SECRET=${JWT_SECRET:-super-secret-jwt-token-with-at-least-32-characters-long}
       - 'SECRET_KEY_BASE=${REALTIME_SECRET:-your-super-secret-and-long-realtime-secret-base-key-that-is-at-least-64-characters}'
       - METRICS_JWT_SECRET=${JWT_SECRET:-super-secret-jwt-token-with-at-least-32-characters-long}
@@ -332,7 +335,7 @@ services:
       - supabase-config:/supabase-config:ro
 
   supabase-storage:
-    image: 'supabase/storage-api:v1.48.26'
+    image: 'supabase/storage-api:v1.60.4'
     depends_on:
       supabase-db:
         condition: service_healthy
@@ -396,7 +399,7 @@ services:
       - supabase-storage-data:/var/lib/storage
 
   supabase-meta:
-    image: 'supabase/postgres-meta:v0.96.1'
+    image: 'supabase/postgres-meta:v0.96.6'
     healthcheck:
       test: ['CMD-SHELL', "node -e \"fetch('http://127.0.0.1:8080/health').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))\""]
       interval: 5s
@@ -412,12 +415,12 @@ services:
       - 'PG_META_DB_HOST=${POSTGRES_HOSTNAME:-supabase-db}'
       - 'PG_META_DB_PORT=${POSTGRES_PORT:-5432}'
       - 'PG_META_DB_NAME=${POSTGRES_DB:-postgres}'
-      - PG_META_DB_USER=supabase_admin
+      - PG_META_DB_USER=postgres
       - PG_META_DB_PASSWORD=${POSTGRES_PASSWORD:-your-super-secret-and-long-postgres-password}
       - 'CRYPTO_KEY=${PG_META_CRYPTO_KEY:-your-super-secret-and-long-pg-meta-crypto-key}'
 
   supabase-edge-functions:
-    image: 'supabase/edge-runtime:v1.73.3'
+    image: 'supabase/edge-runtime:v1.74.0'
     depends_on:
       config-init:
         condition: service_completed_successfully
@@ -448,7 +451,7 @@ services:
       - deno-cache:/root/.cache/deno
 
   supabase-supavisor:
-    image: 'supabase/supavisor:2.7.4'
+    image: 'supabase/supavisor:2.9.5'
     healthcheck:
       test: ['CMD', 'curl', '-sSfL', '-o', '/dev/null', 'http://127.0.0.1:4000/api/health']
       timeout: 5s
