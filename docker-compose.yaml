@@ -119,6 +119,34 @@ services:
       - node
       - /supabase-config/volumes/ai-proxy/proxy.mjs
 
+  # SMTP relay → Cloudflare Email Sending.
+  # GoTrue (Supabase Auth) envoie ses emails via SMTP ; CF Email Sending est une
+  # API Workers. Ce relais reçoit le SMTP interne et forwarde chaque email vers
+  # /functions/v1/send-email (mode raw) du worker beforbuild-api.
+  # Env requis dans le .env du service : SMTP_RELAY_SECRET (= INTERNAL_WEBHOOK_SECRET)
+  smtp-relay:
+    image: 'node:22-alpine'
+    depends_on:
+      config-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ['CMD', 'wget', '--no-verbose', '--tries=1', '--spider', 'http://127.0.0.1:8788/health']
+      timeout: 5s
+      interval: 5s
+      retries: 5
+    volumes:
+      - supabase-config:/supabase-config:ro
+    environment:
+      - 'PORT=2525'
+      - 'HEALTH_PORT=8788'
+      - 'UPSTREAM_URL=https://api.beforbuild.com'
+      - 'UPSTREAM_SECRET=${SMTP_RELAY_SECRET:-}'
+      - 'MAIL_FROM=no-reply@beforbuild.com'
+    command:
+      - sh
+      - '-c'
+      - 'cd /tmp && npm init -y >/dev/null 2>&1 && npm install smtp-server@3.19.2 --no-audit --no-fund >/dev/null 2>&1 && node /supabase-config/volumes/smtp-relay/relay.mjs'
+
   supabase-db:
     image: 'supabase/postgres:17.6.1.136'
     healthcheck:
@@ -255,12 +283,12 @@ services:
       - 'GOTRUE_EXTERNAL_EMAIL_ENABLED=${ENABLE_EMAIL_SIGNUP:-true}'
       - 'GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED=${ENABLE_ANONYMOUS_USERS:-false}'
       - 'GOTRUE_MAILER_AUTOCONFIRM=${ENABLE_EMAIL_AUTOCONFIRM:-true}'
-      - 'GOTRUE_SMTP_ADMIN_EMAIL=${SMTP_ADMIN_EMAIL:-admin@example.com}'
-      - 'GOTRUE_SMTP_HOST=${SMTP_HOST:-smtp.example.com}'
-      - 'GOTRUE_SMTP_PORT=${SMTP_PORT:-587}'
+      - 'GOTRUE_SMTP_ADMIN_EMAIL=${SMTP_ADMIN_EMAIL:-no-reply@beforbuild.com}'
+      - 'GOTRUE_SMTP_HOST=${SMTP_HOST:-smtp-relay}'
+      - 'GOTRUE_SMTP_PORT=${SMTP_PORT:-2525}'
       - 'GOTRUE_SMTP_USER=${SMTP_USER:-}'
       - 'GOTRUE_SMTP_PASS=${SMTP_PASS:-}'
-      - 'GOTRUE_SMTP_SENDER_NAME=${SMTP_SENDER_NAME:-Supabase}'
+      - 'GOTRUE_SMTP_SENDER_NAME=${SMTP_SENDER_NAME:-BeForBuild}'
       - 'GOTRUE_MAILER_URLPATHS_INVITE=${MAILER_URLPATHS_INVITE:-/auth/v1/verify}'
       - 'GOTRUE_MAILER_URLPATHS_CONFIRMATION=${MAILER_URLPATHS_CONFIRMATION:-/auth/v1/verify}'
       - 'GOTRUE_MAILER_URLPATHS_RECOVERY=${MAILER_URLPATHS_RECOVERY:-/auth/v1/verify}'
