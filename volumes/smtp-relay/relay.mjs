@@ -64,8 +64,10 @@ const server = new SMTPServer({
       try {
         if (to.length === 0) throw new Error('no recipients')
         await Promise.all(to.map((addr) => forward(addr, subject, html)))
+        console.log(`[smtp-relay] forwarded → ${to.join(', ')} subject="${subject.slice(0, 60)}"`)
         callback()
       } catch (err) {
+        console.error(`[smtp-relay] FAILED → ${to.join(', ')}: ${String(err)}`)
         callback(new Error(`relay failed: ${String(err)}`))
       }
     })
