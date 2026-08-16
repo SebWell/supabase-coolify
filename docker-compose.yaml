@@ -271,7 +271,7 @@ services:
       - 'API_EXTERNAL_URL=${API_EXTERNAL_URL:-http://supabase-kong:8000}'
       - GOTRUE_DB_DRIVER=postgres
       - 'GOTRUE_DB_DATABASE_URL=postgres://supabase_auth_admin:${POSTGRES_PASSWORD:-your-super-secret-and-long-postgres-password}@${POSTGRES_HOSTNAME:-supabase-db}:${POSTGRES_PORT:-5432}/${POSTGRES_DB:-postgres}'
-      - GOTRUE_SITE_URL=${SUPABASE_PUBLIC_URL:-http://localhost:8000}
+      - GOTRUE_SITE_URL=https://app.beforbuild.com
       - 'GOTRUE_URI_ALLOW_LIST=${ADDITIONAL_REDIRECT_URLS:-}'
       - 'GOTRUE_DISABLE_SIGNUP=${DISABLE_SIGNUP:-false}'
       - GOTRUE_JWT_ADMIN_ROLES=service_role
