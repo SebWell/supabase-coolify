@@ -149,7 +149,7 @@ services:
     command:
     - sh
     - -c
-    - cd /tmp && npm init -y >/dev/null 2>&1 && npm install smtp-server@3.19.2 --no-audit --no-fund >/dev/null 2>&1 && node /supabase-config/volumes/smtp-relay/relay.mjs
+    - cd /tmp && npm init -y >/dev/null 2>&1 && npm install smtp-server@3.19.2 --no-audit --no-fund >/dev/null 2>&1 && cp /supabase-config/volumes/smtp-relay/relay.mjs /tmp/relay.mjs && node /tmp/relay.mjs
   supabase-db:
     image: supabase/postgres:17.6.1.136
     healthcheck:
