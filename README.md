@@ -42,10 +42,13 @@ BeForBuild-specific additions kept on top of upstream:
   `GLOBAL_S3_ENDPOINT`, `GLOBAL_S3_FORCE_PATH_STYLE=true`,
   `STORAGE_S3_REGION=auto`, `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY` from R2.
 - Traefik routing to Envoy needs an explicit backend port: the Envoy image only
-  exposes `10000/tcp`, while Envoy listens on `8000`. The Coolify service raw
-  compose therefore carries `traefik.http.services.<router>.loadbalancer.server.port=8000`
-  and matching `traefik.http.routers.<router>.service=<router>` labels (production
-  keeps the historical service name `supabase-kong` for its existing Traefik route).
+  exposes `10000/tcp`, while Envoy listens on `8000`. In Coolify, the service
+  application `supabase-envoy` domain must declare port `8000` (stored as a
+  domain port override; the API exposes it as `url: https://<host>:8000`) so
+  Coolify generates the per-resource Traefik router/service labels. Both
+  production and staging use the exact same `docker-compose.yaml` from this
+  repository; only the Coolify environment values (domains, secrets, R2 vs
+  local MinIO storage) differ.
 - Before upgrading an existing instance, take a `pg_dump -Fc` backup and keep the
   previous Coolify compose raw and `.env` for rollback. After deploy, verify
   `/auth/v1/health`, PostgREST readiness, Storage, Realtime and Studio.
