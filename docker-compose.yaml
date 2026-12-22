@@ -46,8 +46,6 @@ services:
     dns_opt:
     - ndots:1
     dns_search: .
-    labels:
-    - traefik.http.services.supabase-envoy-${COOLIFY_RESOURCE_UUID}.loadbalancer.server.port=8000
   supabase-studio:
     image: supabase/studio:2026.12.21-sha-0ceff90
     healthcheck:
