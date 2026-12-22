@@ -43,6 +43,9 @@ services:
     - DASHBOARD_PASSWORD=${DASHBOARD_PASSWORD:-this_password_is_insecure_and_should_be_updated}
     volumes:
     - supabase-config:/supabase-config:ro
+    dns_opt:
+    - ndots:1
+    dns_search: .
   supabase-studio:
     image: supabase/studio:2026.12.21-sha-0ceff90
     healthcheck:
@@ -88,6 +91,7 @@ services:
     - NEXT_PUBLIC_SUPABASE_URL=${SUPABASE_PUBLIC_URL:-http://localhost:8000}
     - NEXT_PUBLIC_SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY:-eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0}
     - NEXT_PUBLIC_ENABLE_LOGS=true
+    - ENABLED_FEATURES_LOGS_ALL=true
     - NEXT_ANALYTICS_BACKEND_PROVIDER=postgres
     - OPENAI_API_KEY=${OPENAI_API_KEY:-}
     - OPENAI_BASE_URL=${OPENAI_BASE_URL:-http://ai-proxy:8787/v1}
@@ -397,7 +401,7 @@ services:
       timeout: 20s
       retries: 10
     volumes:
-    - supabase-storage-data:/data
+    - supabase-minio-data:/data
   minio-createbucket:
     image: pgsty/silo:RELEASE.2026-12-16T00-00-00Z
     restart: 'no'
@@ -428,7 +432,7 @@ services:
       - --no-verbose
       - --tries=1
       - --spider
-      - http://storage:5000/status
+      - http://127.0.0.1:5000/status
       timeout: 5s
       interval: 5s
       retries: 3
@@ -610,3 +614,4 @@ volumes:
   supabase-functions: null
   supabase-snippets: null
   deno-cache: null
+  supabase-minio-data: null
